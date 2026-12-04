@@ -395,3 +395,71 @@ public class PixaiTaggerExtension : Extension
         StyleThresholdParam = T2IParamTypes.Register<double>(new(
             Name: "[PixAI] Style Threshold",
             Description: "Minimum confidence threshold for art style and aesthetic tags. Default: 0.15",
+            Default: "0.15",
+            Min: 0.0,
+            Max: 1.0,
+            Step: 0.01,
+            ViewMin: 0.0,
+            ViewMax: 1.0,
+            ViewType: ParamViewType.SLIDER,
+            Toggleable: true,
+            Group: PixaiTaggerGroup,
+            OrderPriority: 6
+        ));
+
+        CopyrightThresholdParam = T2IParamTypes.Register<double>(new(
+            Name: "[PixAI] Copyright / Series Threshold",
+            Description: "Minimum confidence threshold for series, franchise, and work IP tags. Default: 0.24",
+            Default: "0.24",
+            Min: 0.0,
+            Max: 1.0,
+            Step: 0.01,
+            ViewMin: 0.0,
+            ViewMax: 1.0,
+            ViewType: ParamViewType.SLIDER,
+            Toggleable: true,
+            Group: PixaiTaggerGroup,
+            OrderPriority: 7
+        ));
+
+        IncludeConfidenceParam = T2IParamTypes.Register<bool>(new(
+            Name: "[PixAI] Include Confidence Scores",
+            Description: "Appends confidence scores to tags (e.g. tag:0.95).",
+            Default: "false",
+            Group: PixaiTaggerGroup,
+            OrderPriority: 8
+        ));
+
+        KeepUnderscoresParam = T2IParamTypes.Register<bool>(new(
+            Name: "[PixAI] Keep Underscores",
+            Description: "Preserves underscores in tag names (e.g. school_uniform) instead of converting them to spaces.",
+            Default: "false",
+            Group: PixaiTaggerGroup,
+            OrderPriority: 9
+        ));
+
+        FilterTagsParam = T2IParamTypes.Register<string>(new(
+            Name: "[PixAI] Filter Tags",
+            Description: "Comma-separated list of tags to exclude or replace. Format: 'tag_to_exclude', or 'original:replacement'. Supports wildcard patterns like 'hair*' or '*skirt'. Defaults to common watermark, signature, and metadata blacklist.",
+            Default: PixaiTaggerAPI.DefaultBannedFilterTags,
+            Group: PixaiTaggerGroup,
+            OrderPriority: 10
+        ));
+
+        InsertModeParam = T2IParamTypes.Register<string>(new(
+            Name: "[PixAI] Insert Mode",
+            Description: "How generated tags are inserted into the prompt box.",
+            Default: "replace",
+            GetValues: _ => ["replace///Replace prompt", "prepend///Prepend to prompt", "append///Append to prompt"],
+            Group: PixaiTaggerGroup,
+            OrderPriority: 11
+        ));
+
+        T2IPromptHandling.PromptTagProcessors["pixaitagger"] = GeneratePromptTagTags;
+    }
+
+    public override void OnInit()
+    {
+        PixaiTaggerAPI.Register();
+    }
+}
