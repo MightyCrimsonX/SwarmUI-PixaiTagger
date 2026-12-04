@@ -50,6 +50,12 @@ public static class PixaiTaggerAPI
     /// <summary>Default confidence threshold for clothing tags.</summary>
     public const float DefaultClothingThreshold = 0.17f;
 
+    /// <summary>Default confidence threshold for camera angle and framing tags.</summary>
+    public const float DefaultCameraAngleThreshold = 0.17f;
+
+    /// <summary>Default confidence threshold for pose and posture tags.</summary>
+    public const float DefaultPoseThreshold = 0.17f;
+
     /// <summary>Default comma-separated list of banned metadata, watermark, and signature tags.</summary>
     public const string DefaultBannedFilterTags = "signature, watermark, artist name, character name, dated, patreon username, twitter username, pixiv username, pixiv id, fanbox username, deviantart username, weibo username, username, copyright name, web address, url, website, patreon logo, twitter logo, logo, sample watermark, sample, qr code, barcode";
 
@@ -429,6 +435,10 @@ public static class PixaiTaggerAPI
         bool enableCharacter,
         float clothingThreshold,
         bool enableClothing,
+        float cameraAngleThreshold,
+        bool enableCameraAngle,
+        float poseThreshold,
+        bool enablePose,
         float styleThreshold,
         bool enableStyle,
         float copyrightThreshold,
@@ -436,7 +446,7 @@ public static class PixaiTaggerAPI
         bool includeConfidence,
         bool keepUnderscores)
     {
-        FormattableString fs = $"{imgHash}|gen:{generalThreshold:0.000}:{enableGeneral}|char:{characterThreshold:0.000}:{enableCharacter}|cloth:{clothingThreshold:0.000}:{enableClothing}|style:{styleThreshold:0.000}:{enableStyle}|copy:{copyrightThreshold:0.000}:{enableCopyright}|conf:{includeConfidence}|under:{keepUnderscores}";
+        FormattableString fs = $"{imgHash}|gen:{generalThreshold:0.000}:{enableGeneral}|char:{characterThreshold:0.000}:{enableCharacter}|cloth:{clothingThreshold:0.000}:{enableClothing}|cam:{cameraAngleThreshold:0.000}:{enableCameraAngle}|pose:{poseThreshold:0.000}:{enablePose}|style:{styleThreshold:0.000}:{enableStyle}|copy:{copyrightThreshold:0.000}:{enableCopyright}|conf:{includeConfidence}|under:{keepUnderscores}";
         return FormattableString.Invariant(fs);
     }
 
@@ -453,6 +463,8 @@ public static class PixaiTaggerAPI
         string copyright = rawResult["copyright"]?.ToString() ?? "";
         string style = rawResult["style"]?.ToString() ?? "";
         string clothing = rawResult["clothing"]?.ToString() ?? "";
+        string cameraAngle = rawResult["camera_angle"]?.ToString() ?? "";
+        string pose = rawResult["pose"]?.ToString() ?? "";
         string general = rawResult["general"]?.ToString() ?? "";
         JObject details = rawResult["details"]?.DeepClone() as JObject;
 
@@ -462,11 +474,13 @@ public static class PixaiTaggerAPI
         copyright = ApplyFilterTagRules(copyright, filterRules, keepUnderscores);
         style = ApplyFilterTagRules(style, filterRules, keepUnderscores);
         clothing = ApplyFilterTagRules(clothing, filterRules, keepUnderscores);
+        cameraAngle = ApplyFilterTagRules(cameraAngle, filterRules, keepUnderscores);
+        pose = ApplyFilterTagRules(pose, filterRules, keepUnderscores);
         general = ApplyFilterTagRules(general, filterRules, keepUnderscores);
 
         if (details is not null)
         {
-            string[] categories = ["character", "copyright", "style", "clothing", "general"];
+            string[] categories = ["character", "copyright", "style", "clothing", "camera_angle", "pose", "general"];
             foreach (string cat in categories)
             {
                 if (details[cat] is JArray arr)
@@ -520,6 +534,8 @@ public static class PixaiTaggerAPI
             ["copyright"] = copyright,
             ["style"] = style,
             ["clothing"] = clothing,
+            ["camera_angle"] = cameraAngle,
+            ["pose"] = pose,
             ["general"] = general,
             ["details"] = details
         };
@@ -532,11 +548,15 @@ public static class PixaiTaggerAPI
         float generalThreshold = DefaultGeneralThreshold,
         float characterThreshold = DefaultCharacterThreshold,
         float clothingThreshold = DefaultClothingThreshold,
+        float cameraAngleThreshold = DefaultCameraAngleThreshold,
+        float poseThreshold = DefaultPoseThreshold,
         float styleThreshold = DefaultStyleThreshold,
         float copyrightThreshold = DefaultCopyrightThreshold,
         bool enableGeneral = true,
         bool enableCharacter = true,
         bool enableClothing = true,
+        bool enableCameraAngle = false,
+        bool enablePose = false,
         bool enableStyle = false,
         bool enableCopyright = false,
         bool includeConfidence = false,
@@ -579,6 +599,8 @@ public static class PixaiTaggerAPI
             generalThreshold, enableGeneral,
             characterThreshold, enableCharacter,
             clothingThreshold, enableClothing,
+            cameraAngleThreshold, enableCameraAngle,
+            poseThreshold, enablePose,
             styleThreshold, enableStyle,
             copyrightThreshold, enableCopyright,
             includeConfidence, keepUnderscores);
@@ -605,8 +627,8 @@ public static class PixaiTaggerAPI
                             session,
                             imageBase64,
                             imgHash,
-                            generalThreshold, characterThreshold, clothingThreshold, styleThreshold, copyrightThreshold,
-                            enableGeneral, enableCharacter, enableClothing, enableStyle, enableCopyright,
+                            generalThreshold, characterThreshold, clothingThreshold, cameraAngleThreshold, poseThreshold, styleThreshold, copyrightThreshold,
+                            enableGeneral, enableCharacter, enableClothing, enableCameraAngle, enablePose, enableStyle, enableCopyright,
                             includeConfidence, keepUnderscores);
                     }
                     finally
@@ -645,11 +667,15 @@ public static class PixaiTaggerAPI
         float generalThreshold,
         float characterThreshold,
         float clothingThreshold,
+        float cameraAngleThreshold,
+        float poseThreshold,
         float styleThreshold,
         float copyrightThreshold,
         bool enableGeneral,
         bool enableCharacter,
         bool enableClothing,
+        bool enableCameraAngle,
+        bool enablePose,
         bool enableStyle,
         bool enableCopyright,
         bool includeConfidence,
@@ -676,11 +702,15 @@ public static class PixaiTaggerAPI
                     ["generalThreshold"] = generalThreshold,
                     ["characterThreshold"] = characterThreshold,
                     ["clothingThreshold"] = clothingThreshold,
+                    ["cameraAngleThreshold"] = cameraAngleThreshold,
+                    ["poseThreshold"] = poseThreshold,
                     ["styleThreshold"] = styleThreshold,
                     ["copyrightThreshold"] = copyrightThreshold,
                     ["enableGeneral"] = enableGeneral,
                     ["enableCharacter"] = enableCharacter,
                     ["enableClothing"] = enableClothing,
+                    ["enableCameraAngle"] = enableCameraAngle,
+                    ["enablePose"] = enablePose,
                     ["enableStyle"] = enableStyle,
                     ["enableCopyright"] = enableCopyright,
                     ["includeConfidence"] = includeConfidence,
@@ -767,11 +797,15 @@ public static class PixaiTaggerAPI
                         ["general_threshold"] = generalThreshold,
                         ["character_threshold"] = characterThreshold,
                         ["clothing_threshold"] = clothingThreshold,
+                        ["camera_angle_threshold"] = cameraAngleThreshold,
+                        ["pose_threshold"] = poseThreshold,
                         ["style_threshold"] = styleThreshold,
                         ["copyright_threshold"] = copyrightThreshold,
                         ["enable_general"] = enableGeneral,
                         ["enable_character"] = enableCharacter,
                         ["enable_clothing"] = enableClothing,
+                        ["enable_camera_angle"] = enableCameraAngle,
+                        ["enable_pose"] = enablePose,
                         ["enable_style"] = enableStyle,
                         ["enable_copyright"] = enableCopyright,
                         ["include_confidence"] = includeConfidence,
@@ -822,6 +856,8 @@ public static class PixaiTaggerAPI
                 ["copyright"] = parsedResult["copyright"]?.ToString() ?? "",
                 ["style"] = parsedResult["style"]?.ToString() ?? "",
                 ["clothing"] = parsedResult["clothing"]?.ToString() ?? "",
+                ["camera_angle"] = parsedResult["camera_angle"]?.ToString() ?? "",
+                ["pose"] = parsedResult["pose"]?.ToString() ?? "",
                 ["general"] = parsedResult["general"]?.ToString() ?? "",
                 ["details"] = parsedResult["details"]
             };

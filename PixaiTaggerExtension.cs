@@ -43,6 +43,12 @@ public class PixaiTaggerExtension : Extension
     /// <summary>Confidence threshold for clothing and attire tags.</summary>
     public static T2IRegisteredParam<double> ClothingThresholdParam;
 
+    /// <summary>Confidence threshold for camera angle and framing tags.</summary>
+    public static T2IRegisteredParam<double> CameraAngleThresholdParam;
+
+    /// <summary>Confidence threshold for pose and posture tags.</summary>
+    public static T2IRegisteredParam<double> PoseThresholdParam;
+
     /// <summary>Confidence threshold for art style tags.</summary>
     public static T2IRegisteredParam<double> StyleThresholdParam;
 
@@ -79,11 +85,13 @@ public class PixaiTaggerExtension : Extension
         return null;
     }
 
-    /// <summary>Parses prompt tag positional arguments: [general_threshold, character_threshold, clothing_threshold].</summary>
+    /// <summary>Parses prompt tag positional arguments: [general_threshold, character_threshold, clothing_threshold, camera_angle_threshold, pose_threshold].</summary>
     private static void ResolvePromptTagThresholds(string data, T2IParamInput input,
         out float genThresh, out bool enableGen,
         out float charThresh, out bool enableChar,
         out float clothThresh, out bool enableCloth,
+        out float cameraAngleThresh, out bool enableCameraAngle,
+        out float poseThresh, out bool enablePose,
         out float styleThresh, out bool enableStyle,
         out float copyThresh, out bool enableCopy)
     {
@@ -96,6 +104,12 @@ public class PixaiTaggerExtension : Extension
         enableCloth = input.TryGet(ClothingThresholdParam, out double cl);
         clothThresh = enableCloth ? (float)cl : PixaiTaggerAPI.DefaultClothingThreshold;
 
+        enableCameraAngle = input.TryGet(CameraAngleThresholdParam, out double ca);
+        cameraAngleThresh = enableCameraAngle ? (float)ca : PixaiTaggerAPI.DefaultCameraAngleThreshold;
+
+        enablePose = input.TryGet(PoseThresholdParam, out double p);
+        poseThresh = enablePose ? (float)p : PixaiTaggerAPI.DefaultPoseThreshold;
+
         enableStyle = input.TryGet(StyleThresholdParam, out double s);
         styleThresh = enableStyle ? (float)s : PixaiTaggerAPI.DefaultStyleThreshold;
 
@@ -103,11 +117,13 @@ public class PixaiTaggerExtension : Extension
         copyThresh = enableCopy ? (float)cp : PixaiTaggerAPI.DefaultCopyrightThreshold;
 
         // If none of the parameters were toggled in input (e.g. prompt tag used alone), fall back to defaults
-        if (!enableGen && !enableChar && !enableCloth && !enableStyle && !enableCopy)
+        if (!enableGen && !enableChar && !enableCloth && !enableCameraAngle && !enablePose && !enableStyle && !enableCopy)
         {
             enableGen = true;
             enableChar = true;
             enableCloth = true;
+            enableCameraAngle = false;
+            enablePose = false;
             enableStyle = false;
             enableCopy = false;
         }
@@ -133,6 +149,16 @@ public class PixaiTaggerExtension : Extension
             clothThresh = Math.Clamp(parsedCl, 0f, 1f);
             enableCloth = true;
         }
+        if (parts.Length > 3 && float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedCa))
+        {
+            cameraAngleThresh = Math.Clamp(parsedCa, 0f, 1f);
+            enableCameraAngle = true;
+        }
+        if (parts.Length > 4 && float.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedP))
+        {
+            poseThresh = Math.Clamp(parsedP, 0f, 1f);
+            enablePose = true;
+        }
     }
 
     /// <summary>Expands the &lt;pixaitagger&gt; prompt tag into tags from the init image, with cross-generation caching and batch deduplication.</summary>
@@ -147,6 +173,8 @@ public class PixaiTaggerExtension : Extension
             out float genThresh, out bool enableGen,
             out float charThresh, out bool enableChar,
             out float clothThresh, out bool enableCloth,
+            out float cameraAngleThresh, out bool enableCameraAngle,
+            out float poseThresh, out bool enablePose,
             out float styleThresh, out bool enableStyle,
             out float copyThresh, out bool enableCopy);
         string filterTags = context.Input.Get(FilterTagsParam, PixaiTaggerAPI.DefaultBannedFilterTags);
@@ -180,6 +208,8 @@ public class PixaiTaggerExtension : Extension
             genThresh, enableGen,
             charThresh, enableChar,
             clothThresh, enableCloth,
+            cameraAngleThresh, enableCameraAngle,
+            poseThresh, enablePose,
             styleThresh, enableStyle,
             copyThresh, enableCopy,
             includeConf, keepUnder) + $"|filter:{filterTags}";
@@ -208,11 +238,15 @@ public class PixaiTaggerExtension : Extension
                             generalThreshold: genThresh,
                             characterThreshold: charThresh,
                             clothingThreshold: clothThresh,
+                            cameraAngleThreshold: cameraAngleThresh,
+                            poseThreshold: poseThresh,
                             styleThreshold: styleThresh,
                             copyrightThreshold: copyThresh,
                             enableGeneral: enableGen,
                             enableCharacter: enableChar,
                             enableClothing: enableCloth,
+                            enableCameraAngle: enableCameraAngle,
+                            enablePose: enablePose,
                             enableStyle: enableStyle,
                             enableCopyright: enableCopy,
                             includeConfidence: includeConf,
@@ -328,10 +362,10 @@ public class PixaiTaggerExtension : Extension
             OrderPriority: 3
         ));
 
-        StyleThresholdParam = T2IParamTypes.Register<double>(new(
-            Name: "[PixAI] Style Threshold",
-            Description: "Minimum confidence threshold for art style and aesthetic tags. Default: 0.15",
-            Default: "0.15",
+        CameraAngleThresholdParam = T2IParamTypes.Register<double>(new(
+            Name: "[PixAI] Camera Angle Threshold",
+            Description: "Minimum confidence threshold for camera angle, framing, and viewpoint tags. Default: 0.17",
+            Default: "0.17",
             Min: 0.0,
             Max: 1.0,
             Step: 0.01,
@@ -343,10 +377,10 @@ public class PixaiTaggerExtension : Extension
             OrderPriority: 4
         ));
 
-        CopyrightThresholdParam = T2IParamTypes.Register<double>(new(
-            Name: "[PixAI] Copyright / Series Threshold",
-            Description: "Minimum confidence threshold for series, franchise, and work IP tags. Default: 0.24",
-            Default: "0.24",
+        PoseThresholdParam = T2IParamTypes.Register<double>(new(
+            Name: "[PixAI] Pose Threshold",
+            Description: "Minimum confidence threshold for pose, posture, and gesture tags. Default: 0.17",
+            Default: "0.17",
             Min: 0.0,
             Max: 1.0,
             Step: 0.01,
@@ -358,44 +392,6 @@ public class PixaiTaggerExtension : Extension
             OrderPriority: 5
         ));
 
-        IncludeConfidenceParam = T2IParamTypes.Register<bool>(new(
-            Name: "[PixAI] Include Confidence Scores",
-            Description: "Appends confidence scores to tags (e.g. tag:0.95).",
-            Default: "false",
-            Group: PixaiTaggerGroup,
-            OrderPriority: 6
-        ));
-
-        KeepUnderscoresParam = T2IParamTypes.Register<bool>(new(
-            Name: "[PixAI] Keep Underscores",
-            Description: "Preserves underscores in tag names (e.g. school_uniform) instead of converting them to spaces.",
-            Default: "false",
-            Group: PixaiTaggerGroup,
-            OrderPriority: 7
-        ));
-
-        FilterTagsParam = T2IParamTypes.Register<string>(new(
-            Name: "[PixAI] Filter Tags",
-            Description: "Comma-separated list of tags to exclude or replace. Format: 'tag_to_exclude', or 'original:replacement'. Supports wildcard patterns like 'hair*' or '*skirt'. Defaults to common watermark, signature, and metadata blacklist.",
-            Default: PixaiTaggerAPI.DefaultBannedFilterTags,
-            Group: PixaiTaggerGroup,
-            OrderPriority: 8
-        ));
-
-        InsertModeParam = T2IParamTypes.Register<string>(new(
-            Name: "[PixAI] Insert Mode",
-            Description: "How generated tags are inserted into the prompt box.",
-            Default: "replace",
-            GetValues: _ => ["replace///Replace prompt", "prepend///Prepend to prompt", "append///Append to prompt"],
-            Group: PixaiTaggerGroup,
-            OrderPriority: 9
-        ));
-
-        T2IPromptHandling.PromptTagProcessors["pixaitagger"] = GeneratePromptTagTags;
-    }
-
-    public override void OnInit()
-    {
-        PixaiTaggerAPI.Register();
-    }
-}
+        StyleThresholdParam = T2IParamTypes.Register<double>(new(
+            Name: "[PixAI] Style Threshold",
+            Description: "Minimum confidence threshold for art style and aesthetic tags. Default: 0.15",

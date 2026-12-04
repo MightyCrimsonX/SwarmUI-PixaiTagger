@@ -12,7 +12,7 @@ import torch
 
 MODEL_ID = "pixai-labs/pixai-tagger-v1.0"
 _tagger = None
-_clothing_set = None
+_tag_sets = {}
 
 CLOTHING_SUFFIXES = (
     "_dress", "_skirt", "_shirt", "_pants", "_shorts", "_jacket", "_coat",
@@ -57,35 +57,47 @@ def ensure_dependencies():
             print(f"[PixAITagger] Warning: Failed to auto-install dependencies: {exc}")
 
 
-def load_clothing_tags():
-    """Load Danbooru clothing & attire tags from local json file."""
-    global _clothing_set
-    if _clothing_set is not None:
-        return _clothing_set
+def load_tag_set(filename):
+    """Load Danbooru tags from a local json file and cache them by filename."""
+    if filename in _tag_sets:
+        return _tag_sets[filename]
 
-    _clothing_set = set()
-    json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clothing_tags.json")
+    tag_set = set()
+    json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), filename)
     if os.path.exists(json_path):
         try:
             with open(json_path, "r", encoding="utf-8") as f:
                 tags = json.load(f)
-                _clothing_set = {t.strip().lower().replace(" ", "_") for t in tags if t.strip()}
+                tag_set = {t.strip().lower().replace(" ", "_") for t in tags if t.strip()}
         except Exception as e:
-            print(f"[PixAITagger] Warning: Failed to load clothing_tags.json: {e}")
+            print(f"[PixAITagger] Warning: Failed to load {filename}: {e}")
 
-    return _clothing_set
+    _tag_sets[filename] = tag_set
+    return tag_set
 
 
 def is_clothing_tag(tag):
     """Determine whether a general booru tag belongs to the clothing / attire category."""
     norm_tag = tag.strip().lower().replace(" ", "_")
-    clothing_set = load_clothing_tags()
+    clothing_set = load_tag_set("clothing_tags.json")
     if norm_tag in clothing_set:
         return True
     for suffix in CLOTHING_SUFFIXES:
         if norm_tag.endswith(suffix):
             return True
     return False
+
+
+def is_camera_angle_tag(tag):
+    """Determine whether a general booru tag belongs to the camera angle / framing category."""
+    norm_tag = tag.strip().lower().replace(" ", "_")
+    return norm_tag in load_tag_set("camera_angle_tags.json")
+
+
+def is_pose_tag(tag):
+    """Determine whether a general booru tag belongs to the pose / posture category."""
+    norm_tag = tag.strip().lower().replace(" ", "_")
+    return norm_tag in load_tag_set("pose_tags.json")
 
 
 def get_tagger():
@@ -185,11 +197,15 @@ class PixaiTaggerGenerate:
                 "general_threshold": ("FLOAT", {"default": 0.17, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "character_threshold": ("FLOAT", {"default": 0.27, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "clothing_threshold": ("FLOAT", {"default": 0.17, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "camera_angle_threshold": ("FLOAT", {"default": 0.17, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "pose_threshold": ("FLOAT", {"default": 0.17, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "style_threshold": ("FLOAT", {"default": 0.15, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "copyright_threshold": ("FLOAT", {"default": 0.24, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "enable_general": ("BOOLEAN", {"default": True}),
                 "enable_character": ("BOOLEAN", {"default": True}),
                 "enable_clothing": ("BOOLEAN", {"default": True}),
+                "enable_camera_angle": ("BOOLEAN", {"default": False}),
+                "enable_pose": ("BOOLEAN", {"default": False}),
                 "enable_style": ("BOOLEAN", {"default": False}),
                 "enable_copyright": ("BOOLEAN", {"default": False}),
                 "include_confidence": ("BOOLEAN", {"default": False}),
@@ -201,8 +217,8 @@ class PixaiTaggerGenerate:
             }
         }
 
-    RETURN_TYPES = ("STRING", "STRING", "STRING", "STRING", "STRING", "STRING")
-    RETURN_NAMES = ("combined_tags", "character", "copyright", "style", "clothing", "general")
+    RETURN_TYPES = ("STRING", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("combined_tags", "character", "copyright", "style", "clothing", "camera_angle", "pose", "general")
     FUNCTION = "generate_tags"
     CATEGORY = "ImageTagging/PixAI"
 
@@ -212,11 +228,15 @@ class PixaiTaggerGenerate:
         general_threshold,
         character_threshold,
         clothing_threshold,
+        camera_angle_threshold,
+        pose_threshold,
         style_threshold,
         copyright_threshold,
         enable_general,
         enable_character,
         enable_clothing,
+        enable_camera_angle,
+        enable_pose,
         enable_style,
         enable_copyright,
         include_confidence,
@@ -229,8 +249,18 @@ class PixaiTaggerGenerate:
         excluded = parse_exclusions(exclude_tags)
         replace_underscore = not keep_underscores
 
-        # General category in model contains clothing. Use minimum of both thresholds to capture all candidates.
-        min_gen_thresh = min(general_threshold, clothing_threshold)
+        # General category in model contains clothing, camera angle, and pose.
+        # Use minimum across enabled thresholds to capture all candidates.
+        active_gen_thresholds = []
+        if enable_general:
+            active_gen_thresholds.append(general_threshold)
+        if enable_clothing:
+            active_gen_thresholds.append(clothing_threshold)
+        if enable_camera_angle:
+            active_gen_thresholds.append(camera_angle_threshold)
+        if enable_pose:
+            active_gen_thresholds.append(pose_threshold)
+        min_gen_thresh = min(active_gen_thresholds) if active_gen_thresholds else general_threshold
         pipeline_thresholds = {
             "general": min_gen_thresh,
             "character": character_threshold,
@@ -250,21 +280,31 @@ class PixaiTaggerGenerate:
         all_copyright = []
         all_style = []
         all_clothing = []
+        all_camera_angle = []
+        all_pose = []
         all_general = []
         details_summary = None
 
         for result in raw_results:
             cats = result.get("results", {})
 
-            # Segregate clothing tags from general tags
+            # Segregate clothing, camera angle, and pose tags from general tags
             raw_general_items = list(cats.get("general", {}).items())
             clothing_items = []
+            camera_angle_items = []
+            pose_items = []
             general_items = []
 
             for tag, score in raw_general_items:
                 if is_clothing_tag(tag):
                     if score >= clothing_threshold and enable_clothing:
                         clothing_items.append((tag, score))
+                elif enable_camera_angle and is_camera_angle_tag(tag):
+                    if score >= camera_angle_threshold:
+                        camera_angle_items.append((tag, score))
+                elif enable_pose and is_pose_tag(tag):
+                    if score >= pose_threshold:
+                        pose_items.append((tag, score))
                 else:
                     if score >= general_threshold and enable_general:
                         general_items.append((tag, score))
@@ -291,6 +331,8 @@ class PixaiTaggerGenerate:
             copyright_items = [it for it in copyright_items if is_allowed(it)]
             style_items = [it for it in style_items if is_allowed(it)]
             clothing_items = [it for it in clothing_items if is_allowed(it)]
+            camera_angle_items = [it for it in camera_angle_items if is_allowed(it)]
+            pose_items = [it for it in pose_items if is_allowed(it)]
             general_items = [it for it in general_items if is_allowed(it)]
 
             # Format each category
@@ -298,12 +340,14 @@ class PixaiTaggerGenerate:
             copy_list = format_tag_items(copyright_items, excluded, replace_underscore, include_confidence)
             style_list = format_tag_items(style_items, excluded, replace_underscore, include_confidence)
             cloth_list = format_tag_items(clothing_items, excluded, replace_underscore, include_confidence)
+            cam_list = format_tag_items(camera_angle_items, excluded, replace_underscore, include_confidence)
+            pose_list = format_tag_items(pose_items, excluded, replace_underscore, include_confidence)
             gen_list = format_tag_items(general_items, excluded, replace_underscore, include_confidence)
 
             # Combined prompt in natural Danbooru ordering:
-            # character -> copyright -> style -> clothing -> general
+            # character -> copyright -> style -> clothing -> camera_angle -> pose -> general
             combined_elements = []
-            for tag_list in (char_list, copy_list, style_list, cloth_list, gen_list):
+            for tag_list in (char_list, copy_list, style_list, cloth_list, cam_list, pose_list, gen_list):
                 combined_elements.extend(tag_list)
 
             combined_str = ", ".join(combined_elements)
@@ -312,6 +356,8 @@ class PixaiTaggerGenerate:
             all_copyright.append(", ".join(copy_list))
             all_style.append(", ".join(style_list))
             all_clothing.append(", ".join(cloth_list))
+            all_camera_angle.append(", ".join(cam_list))
+            all_pose.append(", ".join(pose_list))
             all_general.append(", ".join(gen_list))
 
             # Store structured details for SwarmUI
@@ -321,6 +367,8 @@ class PixaiTaggerGenerate:
                     "copyright": [{"tag": tag.replace("_", " ") if replace_underscore else tag, "score": round(score, 4)} for tag, score in sorted(copyright_items, key=lambda x: x[1], reverse=True)],
                     "style": [{"tag": tag.replace("_", " ") if replace_underscore else tag, "score": round(score, 4)} for tag, score in sorted(style_items, key=lambda x: x[1], reverse=True)],
                     "clothing": [{"tag": tag.replace("_", " ") if replace_underscore else tag, "score": round(score, 4)} for tag, score in sorted(clothing_items, key=lambda x: x[1], reverse=True)],
+                    "camera_angle": [{"tag": tag.replace("_", " ") if replace_underscore else tag, "score": round(score, 4)} for tag, score in sorted(camera_angle_items, key=lambda x: x[1], reverse=True)],
+                    "pose": [{"tag": tag.replace("_", " ") if replace_underscore else tag, "score": round(score, 4)} for tag, score in sorted(pose_items, key=lambda x: x[1], reverse=True)],
                     "general": [{"tag": tag.replace("_", " ") if replace_underscore else tag, "score": round(score, 4)} for tag, score in sorted(general_items, key=lambda x: x[1], reverse=True)],
                 }
 
@@ -335,6 +383,8 @@ class PixaiTaggerGenerate:
                     "copyright": all_copyright[0] if all_copyright else "",
                     "style": all_style[0] if all_style else "",
                     "clothing": all_clothing[0] if all_clothing else "",
+                    "camera_angle": all_camera_angle[0] if all_camera_angle else "",
+                    "pose": all_pose[0] if all_pose else "",
                     "general": all_general[0] if all_general else "",
                     "details": details_summary or {}
                 }
@@ -349,6 +399,8 @@ class PixaiTaggerGenerate:
             all_copyright[0] if all_copyright else "",
             all_style[0] if all_style else "",
             all_clothing[0] if all_clothing else "",
+            all_camera_angle[0] if all_camera_angle else "",
+            all_pose[0] if all_pose else "",
             all_general[0] if all_general else "",
         )
         return {"ui": {"tags": [all_combined[0] if all_combined else ""]}, "result": res_tuple}
@@ -359,7 +411,7 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "PixaiTaggerGenerate": "🌸 PixAI Tagger v1.0 (GPU)",
+    "PixaiTaggerGenerate": "PixAI Tagger v1.0 (GPU)",
 }
 
 __all__ = ["PixaiTaggerGenerate", "NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

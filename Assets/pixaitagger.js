@@ -12,6 +12,8 @@ class PixaiTaggerHelper {
             general: 0.17,
             character: 0.27,
             clothing: 0.17,
+            camera_angle: 0.17,
+            pose: 0.17,
             style: 0.15,
             copyright: 0.24
         };
@@ -23,6 +25,8 @@ class PixaiTaggerHelper {
             general: true,
             character: true,
             clothing: true,
+            camera_angle: false,
+            pose: false,
             style: false,
             copyright: false
         };
@@ -72,11 +76,15 @@ class PixaiTaggerHelper {
             generalThreshold: this.thresholds.general,
             characterThreshold: this.thresholds.character,
             clothingThreshold: this.thresholds.clothing,
+            cameraAngleThreshold: this.thresholds.camera_angle,
+            poseThreshold: this.thresholds.pose,
             styleThreshold: this.thresholds.style,
             copyrightThreshold: this.thresholds.copyright,
             enableGeneral: this.categories.general,
             enableCharacter: this.categories.character,
             enableClothing: this.categories.clothing,
+            enableCameraAngle: this.categories.camera_angle,
+            enablePose: this.categories.pose,
             enableStyle: this.categories.style,
             enableCopyright: this.categories.copyright,
             includeConfidence: this.includeConfidence,
@@ -135,12 +143,16 @@ class PixaiTaggerHelper {
         this.thresholds.general = parse('pixaigeneralthreshold', this.defaults.general);
         this.thresholds.character = parse('pixaicharacterthreshold', this.defaults.character);
         this.thresholds.clothing = parse('pixaiclothingthreshold', this.defaults.clothing);
+        this.thresholds.camera_angle = parse('pixaicameraanglethreshold', this.defaults.camera_angle);
+        this.thresholds.pose = parse('pixaiposethreshold', this.defaults.pose);
         this.thresholds.style = parse('pixaistylethreshold', this.defaults.style);
         this.thresholds.copyright = parse('pixaicopyrightseriesthreshold', this.defaults.copyright);
 
         this.categories.general = parseToggled('pixaigeneralthreshold', this.categories.general);
         this.categories.character = parseToggled('pixaicharacterthreshold', this.categories.character);
         this.categories.clothing = parseToggled('pixaiclothingthreshold', this.categories.clothing);
+        this.categories.camera_angle = parseToggled('pixaicameraanglethreshold', this.categories.camera_angle);
+        this.categories.pose = parseToggled('pixaiposethreshold', this.categories.pose);
         this.categories.style = parseToggled('pixaistylethreshold', this.categories.style);
         this.categories.copyright = parseToggled('pixaicopyrightseriesthreshold', this.categories.copyright);
 
@@ -183,12 +195,16 @@ class PixaiTaggerHelper {
         set('pixaigeneralthreshold', this.thresholds.general);
         set('pixaicharacterthreshold', this.thresholds.character);
         set('pixaiclothingthreshold', this.thresholds.clothing);
+        set('pixaicameraanglethreshold', this.thresholds.camera_angle);
+        set('pixaiposethreshold', this.thresholds.pose);
         set('pixaistylethreshold', this.thresholds.style);
         set('pixaicopyrightseriesthreshold', this.thresholds.copyright);
 
         setToggled('pixaigeneralthreshold', this.categories.general);
         setToggled('pixaicharacterthreshold', this.categories.character);
         setToggled('pixaiclothingthreshold', this.categories.clothing);
+        setToggled('pixaicameraanglethreshold', this.categories.camera_angle);
+        setToggled('pixaiposethreshold', this.categories.pose);
         setToggled('pixaistylethreshold', this.categories.style);
         setToggled('pixaicopyrightseriesthreshold', this.categories.copyright);
 
@@ -387,7 +403,7 @@ class PixaiTaggerHelper {
      * Synchronizes the studio slider and input values with the current helper state.
      */
     updateStudioUIFromState() {
-        let cats = ['general', 'character', 'clothing', 'style', 'copyright'];
+        let cats = ['general', 'character', 'clothing', 'camera_angle', 'pose', 'style', 'copyright'];
         for (let cat of cats) {
             let val = this.thresholds[cat];
             let isEnabled = !!this.categories[cat];
@@ -464,7 +480,7 @@ class PixaiTaggerHelper {
 
         let title = document.createElement('div');
         title.className = 'pixai-tagger-modal-title';
-        title.innerHTML = '<span>🌸 PixAI Tagger v1.0 Studio (GPU)</span>';
+        title.innerHTML = '<span>PixAI Tagger v1.0 Studio (GPU)</span>';
 
         let closeBtn = document.createElement('button');
         closeBtn.className = 'pixai-tagger-modal-close';
@@ -486,11 +502,13 @@ class PixaiTaggerHelper {
         grid.className = 'pixai-tagger-grid';
 
         let sliderSpecs = [
-            { id: 'general', label: 'General threshold', pillLabel: 'General', def: this.defaults.general, isCloth: false },
-            { id: 'character', label: 'Character threshold', pillLabel: 'Character', def: this.defaults.character, isCloth: false },
-            { id: 'clothing', label: 'Clothing threshold', pillLabel: 'Clothing', def: this.defaults.clothing, isCloth: true },
-            { id: 'style', label: 'Style threshold', pillLabel: 'Style', def: this.defaults.style, isCloth: false },
-            { id: 'copyright', label: 'Copyright / series threshold', pillLabel: 'Copyright / series', def: this.defaults.copyright, isCloth: false }
+            { id: 'general', label: 'General threshold', pillLabel: 'General', def: this.defaults.general, badgeClass: '' },
+            { id: 'character', label: 'Character threshold', pillLabel: 'Character', def: this.defaults.character, badgeClass: '' },
+            { id: 'clothing', label: 'Clothing threshold', pillLabel: 'Clothing', def: this.defaults.clothing, badgeClass: 'pixai-tagger-badge-clothing' },
+            { id: 'camera_angle', label: 'Camera angle threshold', pillLabel: 'Camera angle', def: this.defaults.camera_angle, badgeClass: 'pixai-tagger-badge-camera' },
+            { id: 'pose', label: 'Pose threshold', pillLabel: 'Pose', def: this.defaults.pose, badgeClass: 'pixai-tagger-badge-pose' },
+            { id: 'style', label: 'Style threshold', pillLabel: 'Style', def: this.defaults.style, badgeClass: '' },
+            { id: 'copyright', label: 'Copyright / series threshold', pillLabel: 'Copyright / series', def: this.defaults.copyright, badgeClass: '' }
         ];
 
         for (let spec of sliderSpecs) {
@@ -515,7 +533,7 @@ class PixaiTaggerHelper {
             check.checked = isEnabled;
 
             let badge = document.createElement('span');
-            badge.className = 'pixai-tagger-badge' + (spec.isCloth ? ' pixai-tagger-badge-clothing' : '');
+            badge.className = 'pixai-tagger-badge' + (spec.badgeClass ? ' ' + spec.badgeClass : '');
             badge.textContent = spec.label;
 
             checkLabel.appendChild(check);
@@ -682,6 +700,8 @@ class PixaiTaggerHelper {
             { id: 'copyright', label: 'Copyright / series' },
             { id: 'style', label: 'Style' },
             { id: 'clothing', label: 'Clothing' },
+            { id: 'camera_angle', label: 'Camera angle' },
+            { id: 'pose', label: 'Pose' },
             { id: 'general', label: 'General' }
         ];
 
@@ -784,7 +804,7 @@ class PixaiTaggerHelper {
 
         let dzIcon = document.createElement('div');
         dzIcon.className = 'pixai-tagger-dropzone-icon';
-        dzIcon.textContent = '🖼️';
+        dzIcon.textContent = '+';
 
         let dzText = document.createElement('div');
         dzText.className = 'pixai-tagger-dropzone-text';
@@ -817,7 +837,7 @@ class PixaiTaggerHelper {
         runBtn.type = 'button';
         runBtn.className = 'pixai-tagger-action-btn';
         runBtn.id = 'pixai_studio_run_btn';
-        runBtn.innerHTML = '<span>🌸 Tag Image on GPU</span>';
+        runBtn.innerHTML = '<span>Tag Image on GPU</span>';
         runBtn.onclick = () => this.runStudioTagging();
 
         let changeImgBtn = document.createElement('button');
@@ -848,38 +868,38 @@ class PixaiTaggerHelper {
 
         let copyBtn = document.createElement('button');
         copyBtn.className = 'pixai-tagger-sec-btn';
-        copyBtn.textContent = '📋 Copy Tags';
+        copyBtn.textContent = 'Copy Tags';
         copyBtn.onclick = () => {
             navigator.clipboard.writeText(promptBox.value);
             copyBtn.textContent = '✓ Copied!';
-            setTimeout(() => { copyBtn.textContent = '📋 Copy Tags'; }, 1500);
+            setTimeout(() => { copyBtn.textContent = 'Copy Tags'; }, 1500);
         };
 
         let sendPosBtn = document.createElement('button');
         sendPosBtn.className = 'pixai-tagger-sec-btn';
-        sendPosBtn.textContent = '⬇️ Replace Prompt';
+        sendPosBtn.textContent = 'Replace Prompt';
         sendPosBtn.onclick = () => {
             this.insertTagsIntoPrompt(promptBox.value, 'replace');
             sendPosBtn.textContent = '✓ Sent!';
-            setTimeout(() => { sendPosBtn.textContent = '⬇️ Replace Prompt'; }, 1500);
+            setTimeout(() => { sendPosBtn.textContent = 'Replace Prompt'; }, 1500);
         };
 
         let prependBtn = document.createElement('button');
         prependBtn.className = 'pixai-tagger-sec-btn';
-        prependBtn.textContent = '➕ Prepend';
+        prependBtn.textContent = 'Prepend';
         prependBtn.onclick = () => {
             this.insertTagsIntoPrompt(promptBox.value, 'prepend');
             prependBtn.textContent = '✓ Prepended!';
-            setTimeout(() => { prependBtn.textContent = '➕ Prepend'; }, 1500);
+            setTimeout(() => { prependBtn.textContent = 'Prepend'; }, 1500);
         };
 
         let appendBtn = document.createElement('button');
         appendBtn.className = 'pixai-tagger-sec-btn';
-        appendBtn.textContent = '➕ Append';
+        appendBtn.textContent = 'Append';
         appendBtn.onclick = () => {
             this.insertTagsIntoPrompt(promptBox.value, 'append');
             appendBtn.textContent = '✓ Appended!';
-            setTimeout(() => { appendBtn.textContent = '➕ Append'; }, 1500);
+            setTimeout(() => { appendBtn.textContent = 'Append'; }, 1500);
         };
 
         actionsRow.appendChild(copyBtn);
@@ -938,7 +958,7 @@ class PixaiTaggerHelper {
 
         if (runBtn) {
             runBtn.disabled = true;
-            runBtn.innerHTML = '<span>⏳ Tagging on GPU...</span>';
+            runBtn.innerHTML = '<span>Tagging on GPU...</span>';
         }
 
         try {
@@ -955,11 +975,13 @@ class PixaiTaggerHelper {
             if (breakdown && result.details) {
                 breakdown.innerHTML = '';
                 let catOrder = [
-                    { key: 'character', label: '🏷️ Character', color: '#ff77aa' },
-                    { key: 'copyright', label: '🏷️ Copyright / Series', color: '#bb77ff' },
-                    { key: 'style', label: '🏷️ Style', color: '#77aaff' },
-                    { key: 'clothing', label: '👗 Clothing & Attire', color: '#ffaa44' },
-                    { key: 'general', label: '🏷️ General', color: '#77ddaa' }
+                    { key: 'character', label: 'Character', color: '#ff77aa' },
+                    { key: 'copyright', label: 'Copyright / Series', color: '#bb77ff' },
+                    { key: 'style', label: 'Style', color: '#77aaff' },
+                    { key: 'clothing', label: 'Clothing & Attire', color: '#ffaa44' },
+                    { key: 'camera_angle', label: 'Camera Angle & Framing', color: '#55ccff' },
+                    { key: 'pose', label: 'Pose & Posture', color: '#ff8866' },
+                    { key: 'general', label: 'General', color: '#77ddaa' }
                 ];
 
                 for (let cat of catOrder) {
@@ -1002,7 +1024,7 @@ class PixaiTaggerHelper {
         finally {
             if (runBtn) {
                 runBtn.disabled = false;
-                runBtn.innerHTML = '<span>🌸 Tag Image on GPU</span>';
+                runBtn.innerHTML = '<span>Tag Image on GPU</span>';
             }
         }
     }
@@ -1014,7 +1036,7 @@ let pixaiTagger = new PixaiTaggerHelper();
 setTimeout(() => {
     if (typeof registerMediaButton == 'function') {
         registerMediaButton(
-            '🌸 PixAI Tag',
+            'PixAI Tag',
             (src) => pixaiTagger.handleViewerTag(src),
             'Tag this image with PixAI Tagger v1.0 on GPU and send tags to the prompt',
             ['image'],
@@ -1023,9 +1045,9 @@ setTimeout(() => {
         );
 
         registerMediaButton(
-            '⚙️ PixAI Studio',
+            'PixAI Studio',
             (src) => pixaiTagger.openStudioWithImage(src),
-            'Open PixAI Tagger Studio with sliders and clothing threshold controls',
+            'Open PixAI Tagger Studio with sliders and category threshold controls',
             ['image'],
             false,
             true
@@ -1033,11 +1055,11 @@ setTimeout(() => {
     }
 
     if (typeof promptTabComplete != 'undefined') {
-        promptTabComplete.registerPrefix('pixaitagger', 'Auto-tag [PixAI] Image or Init Image with PixAI Tagger v1.0 on GPU.\nUsage: <pixaitagger> or <pixaitagger:general,character,clothing>', (prefix) => {
+        promptTabComplete.registerPrefix('pixaitagger', 'Auto-tag [PixAI] Image or Init Image with PixAI Tagger v1.0 on GPU.\nUsage: <pixaitagger> or <pixaitagger:general,character,clothing,camera_angle,pose>', (prefix) => {
             return [
                 '\nAdd "<pixaitagger>" anywhere in your prompt to tag [PixAI] Image (or Init Image) on GPU.',
-                '\nOptional overrides: "<pixaitagger:general_threshold,character_threshold,clothing_threshold>".',
-                '\nExample: "<pixaitagger:0.17,0.27,0.17>".'
+                '\nOptional overrides: "<pixaitagger:general_threshold,character_threshold,clothing_threshold,camera_angle_threshold,pose_threshold>".',
+                '\nExample: "<pixaitagger:0.17,0.27,0.17,0.17,0.17>".'
             ];
         }, true);
     }
@@ -1045,12 +1067,12 @@ setTimeout(() => {
 
 /**
  * Sets initial default toggle states for PixAI threshold parameters in SwarmUI.
- * By default: General, Character, and Clothing are ON; Style and Copyright are OFF.
+ * By default: General, Character, and Clothing are ON; Camera Angle, Pose, Style, and Copyright are OFF.
  * Remembers user preference across reloads via localStorage and SwarmUI cookies.
  */
 function initPixaiDefaultToggles() {
     let defaultsOn = ['pixaigeneralthreshold', 'pixaicharacterthreshold', 'pixaiclothingthreshold'];
-    let defaultsOff = ['pixaistylethreshold', 'pixaicopyrightseriesthreshold'];
+    let defaultsOff = ['pixaicameraanglethreshold', 'pixaiposethreshold', 'pixaistylethreshold', 'pixaicopyrightseriesthreshold'];
 
     for (let id of defaultsOn) {
         let toggle = document.getElementById('input_' + id + '_toggle');
@@ -1153,7 +1175,7 @@ function initPixaiImageInput() {
     tagBtn.className = 'basic-button pixai-tag-image-action-btn';
     tagBtn.style.marginTop = '6px';
     tagBtn.style.width = '100%';
-    tagBtn.innerHTML = '<span>🌸 Tag Uploaded Image</span>';
+    tagBtn.innerHTML = '<span>Tag Uploaded Image</span>';
     tagBtn.title = 'Run PixAI Tagger on this image on GPU and send tags to the prompt box';
     tagBtn.onclick = () => {
         let fileData = typeof getInputVal == 'function' ? getInputVal(inputElem) : null;

@@ -100,6 +100,14 @@
     background: #d95e00;
 }
 
+.pixai-tagger-badge-camera {
+    background: #0077aa;
+}
+
+.pixai-tagger-badge-pose {
+    background: #b84d27;
+}
+
 .pixai-tagger-val-box {
     display: flex;
     align-items: center;

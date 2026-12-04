@@ -7,7 +7,7 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "PixaiTaggerGenerate": "🌸 PixAI Tagger v1.0 (GPU)",
+    "PixaiTaggerGenerate": "PixAI Tagger v1.0 (GPU)",
 }
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
